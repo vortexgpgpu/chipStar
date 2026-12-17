@@ -158,6 +158,11 @@ add_hipcc_test(TestAlignAttr.hip HIPCC_OPTIONS -fsyntax-only)
 # Check CHIP_FAST_MATH is set for -ffast-math and preprocessor guards
 # using it are not hiding errors.
 add_hipcc_test(TestFastMath.hip HIPCC_OPTIONS -fsyntax-only -ffast-math)
+# Reads the translator's SPIR-V, which the integrated backend and the new offload
+# driver do not leave behind.
+if(NOT LLVM_SPIRV STREQUAL "NOT_NEEDED" AND NOT USE_NEW_OFFLOAD_DRIVER)
+  add_shell_test(TestFastMathLowering.bash)
+endif()
 add_hipcc_test(TestDim3Cast.hip HIPCC_OPTIONS -fsyntax-only)
 add_hipcc_test(TestPlacement.hip)
 

@@ -167,6 +167,24 @@ You can find various HIP applications here for testing: <https://github.com/CHIP
 hipcc ./hip_app.cpp -o hip_app
 ```
 
+### Fast math
+
+`hipcc` accepts two options that trade accuracy for speed in device code. Host code is compiled as without them.
+
+| | `--use_fast_math` | `-ffast-math` |
+|---|---|---|
+| float math functions (`expf`, `exp(float)`, `std::exp(float)`, ...) | OpenCL `native_*` | OpenCL `native_*` |
+| divides | may use a reciprocal; infinities are assumed absent | the same |
+| NaNs, signed zeros, order of operations | kept | not kept |
+
+- OpenCL leaves the accuracy of `native_*` to the device. Functions without a `native_*` counterpart, such as `tanhf`, stay accurate.
+- `powf(x, y)` becomes `exp2(y * log2(x))`, as in CUDA, so it is NaN for a negative `x`.
+- The last option wins: `-ffast-math -fno-finite-math-only` keeps NaNs, and `-ffast-math -fno-fast-math` is no fast math.
+- Intrinsics with a stated rounding (`__fadd_rn`, `__fdiv_rn`, `__fsqrt_rn`, `__frsqrt_rn`, `__dadd_rn`, ...) are still evaluated as written, so error-free transformations built from them keep working. `-ffast-math` still assumes that their arguments and results are neither NaN nor infinite.
+- Both options also apply to `double` operators: `x / 3.0` may become a multiplication by the rounded reciprocal. CUDA's `--use_fast_math` leaves `double` alone. Use `__ddiv_rn` where a `double` divide must be exact.
+
+CUDA's fast intrinsics (`__expf`, `__logf`, `__cosf`, `__fdividef`, ...) use `native_*` under either option. Configure chipStar with `-DCHIP_NATIVE_FAST_INTRINSICS=ON` to have them do so in every build, for a device that implements `native_*` in hardware. This is off by default, as a device's `native_*` may exceed the error CUDA documents for the intrinsic. `__sinf` always uses `native_sin`.
+
 ### Interoperability with OpenCL / Level0 APIs from HIP code
 
 chipStar provides several extra APIs which are not present in the AMD's HIP API for interoperability with its backends:

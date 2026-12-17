@@ -9,6 +9,7 @@ applied to a clean upstream submodule before chipStar's build.
 HIPCC-patches/
 ├── 0001-hipcc-accept-offload-spirv32-offload-pointer-width-3.patch
 ├── 0002-hipcc-relocatable-install-paths.patch
+├── 0003-hipcc-device-fast-math.patch
 └── README.md
 ```
 
@@ -58,3 +59,19 @@ git apply ../HIPCC-patches/*.patch
   self-locatable and is supplied by the consumer via the standard
   `HIP_CLANG_PATH` env var (Vortex sets it from `$(LLVM_PATH)` in
   `tests/hip/common.mk`).
+
+- **0003 — device fast math.** `-ffast-math` and `--use_fast_math` used
+  to stop at hipcc, which only defined `CHIP_FAST_MATH`, so clang never
+  saw them and the SPIR-V had no `FPFastMathMode`. hipcc now also passes
+  them to the device compile, where the option stood, so that a later
+  `-fno-finite-math-only` or `-fno-fast-math` overrides it:
+  - `-ffast-math` as `-Xarch_device -ffast-math`;
+  - `--use_fast_math` as `-Xarch_device -freciprocal-math -Xarch_device
+    -fno-honor-infinities`: divides may use a reciprocal, as in CUDA, but
+    NaNs are honored and nothing is reassociated. Unlike in CUDA, this
+    reaches `double` divides too, as clang has no per-type option.
+
+  Device only: on the host, `-ffast-math` would link `crtfastmath`
+  (FTZ/DAZ) and change host code. HIP sources only: clang reports the
+  options as unused in a C, C++ or link-only command. A fast-math option
+  behind the user's own `-Xarch_device` is passed on untouched.

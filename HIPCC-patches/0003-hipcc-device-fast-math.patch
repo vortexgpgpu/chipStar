@@ -1,0 +1,77 @@
+diff --git a/src/hipBin_spirv.h b/src/hipBin_spirv.h
+index ed86d72..946e4c2 100644
+--- a/src/hipBin_spirv.h
++++ b/src/hipBin_spirv.h
+@@ -270,9 +270,14 @@ public:
+         buildDeps = true;
+         compileOnly = true;
+         remainingArgs.push_back(arg);
+-      } else if (arg == "--use_fast_math" || arg == "-ffast-math") {
++      } else if (isFastMathArg(arg, prevArg)) {
++        // Stays in place, so that later options override it; the device
++        // options it stands for are filled in by deviceFastMathFlags().
+         fastMath = true;
+-        continue; // don't pass it on
++        remainingArgs.push_back(arg);
++      } else if (arg == "-fno-fast-math" && !isXarchArg(prevArg)) {
++        fastMath = false;
++        remainingArgs.push_back(arg);
+       } else if (arg == "-fgpu-default-stream=per-thread") {
+         perThreadDefaultStream = true;
+       } else if (arg == "-fgpu-default-stream=legacy") {
+@@ -296,6 +301,31 @@ public:
+     return remainingArgs;
+   }
+ 
++  // -Xarch_<arch> takes the next argument, which is then clang's alone.
++  static bool isXarchArg(const string &arg) {
++    return arg.rfind("-Xarch_", 0) == 0;
++  }
++
++  static bool isFastMathArg(const string &arg, const string &prevArg) {
++    return (arg == "--use_fast_math" || arg == "-ffast-math") &&
++           !isXarchArg(prevArg);
++  }
++
++  /**
++   * @brief The clang options a fast-math argument stands for.
++   *
++   * Device only: on the host, -ffast-math would also link crtfastmath
++   * (FTZ/DAZ) and change host code generation. --use_fast_math is narrower
++   * than -ffast-math, as in CUDA: divides may use a reciprocal, but NaNs are
++   * honored and nothing is reassociated.
++   */
++  static string deviceFastMathFlags(const string &arg) {
++    if (arg == "-ffast-math")
++      return "-Xarch_device -ffast-math";
++    return "-Xarch_device -freciprocal-math "
++           "-Xarch_device -fno-honor-infinities";
++  }
++
+   bool argIsXSource(const string &arg, const vector<string> &extensions) {
+     for (const auto &ext : extensions) {
+       auto substridx = std::max(0, (int)arg.size() - (int)ext.size());
+@@ -972,9 +1002,21 @@ void HipBinSpirv::executeHipCCCmd(vector<string> argv) {
+     CMD += " " + HIPCFLAGS;
+   }
+ 
++  // The device options of fast math are for HIP sources only: clang reports
++  // them as unused in a C, C++ or link-only command.
++  bool compilesHip = opts.sourcesHip_present;
++  for (const auto &arg : processedArgs)
++    compilesHip |= arg.rfind(" -x hip ", 0) == 0;
++
+   // append all user provided arguments that weren't handled
+-  for (auto arg : processedArgs)
+-    CMD += " " + arg;
++  string prevArg;
++  for (const auto &arg : processedArgs) {
++    if (!opts.isFastMathArg(arg, prevArg))
++      CMD += " " + arg;
++    else if (compilesHip)
++      CMD += " " + opts.deviceFastMathFlags(arg);
++    prevArg = arg;
++  }
+ 
+   if (opts.outputObject.present) {
+     CMD += " " + opts.outputObject.values[0];
