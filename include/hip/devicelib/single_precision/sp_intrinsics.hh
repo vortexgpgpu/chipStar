@@ -40,34 +40,43 @@
  * function declared in 1. cosf(x) -> cos(x)
  */
 
-extern "C++" __device__ float native_cos(float x); // OpenCL
-extern "C++" __device__ float cos(float x);        // OpenCL
-extern "C++" inline __device__ float __cosf(float x) {
-#ifdef CHIP_FAST_MATH
-  return native_cos(x);
+// The fast intrinsics (__expf, __logf, __sinf, __fdividef, ...), for most of
+// which CUDA documents an error bound. OpenCL leaves the error of native_* to
+// the device, so they use it only under fast math or where the build asks for
+// it (CHIP_NATIVE_FAST_INTRINSICS), and the accurate functions otherwise. With
+// native_*, a device may exceed CUDA's bound for __expf and __exp10f by an ULP
+// or two at large |x|, and may read a subnormal argument of __logf, __log2f,
+// __log10f and __powf as zero.
+#if defined(CHIP_FAST_MATH) || defined(CHIP_NATIVE_FAST_INTRINSICS)
+#define CHIP_FAST_INTRINSIC(NAME) ::native_##NAME
 #else
-  return cos(x);
+#define CHIP_FAST_INTRINSIC(NAME) ::NAME
 #endif
+
+#ifndef CHIP_FAST_MATH
+// Under fast math, sp_math.hh defines these in terms of native_*.
+extern "C++" __device__ float cos(float x);   // OpenCL
+extern "C++" __device__ float exp(float x);   // OpenCL
+extern "C++" __device__ float exp2(float x);  // OpenCL
+extern "C++" __device__ float log(float x);   // OpenCL
+extern "C++" __device__ float log10(float x); // OpenCL
+extern "C++" __device__ float sin(float x);   // OpenCL
+extern "C++" __device__ float tan(float x);   // OpenCL
+#endif
+
+extern "C++" __device__ float native_cos(float x); // OpenCL
+extern "C++" inline __device__ float __cosf(float x) {
+  return CHIP_FAST_INTRINSIC(cos)(x);
 }
 
 extern "C++" __device__ float native_exp10(float x); // OpenCL
-extern "C++" __device__ float exp10(float x);        // OpenCL
 extern "C++" inline __device__ float __exp10f(float x) {
-#ifdef CHIP_FAST_MATH
-  return native_exp10(x);
-#else
-  return exp10(x);
-#endif
+  return CHIP_FAST_INTRINSIC(exp10)(x);
 }
 
 extern "C++" __device__ float native_exp(float x); // OpenCL
-extern "C++" __device__ float exp(float x);        // OpenCL
 extern "C++" inline __device__ float __expf(float x) {
-#ifdef CHIP_FAST_MATH
-  return native_exp(x);
-#else
-  return exp(x);
-#endif
+  return CHIP_FAST_INTRINSIC(exp)(x);
 }
 
 #if defined(OCML_BASIC_ROUNDED_OPERATIONS)
@@ -92,18 +101,22 @@ extern "C++" inline __device__ float __fadd_rz(float x, float y) {
 }
 #else
 extern "C++" inline __device__ float __fadd_rd(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x + y;
 }
 
 extern "C++" inline __device__ float __fadd_rn(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x + y;
 }
 
 extern "C++" inline __device__ float __fadd_ru(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x + y;
 }
 
 extern "C++" inline __device__ float __fadd_rz(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x + y;
 }
 #endif
@@ -130,18 +143,22 @@ extern "C++" inline __device__ float __fdiv_rz(float x, float y) {
 }
 #else
 extern "C++" inline __device__ float __fdiv_rd(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x / y;
 }
 
 extern "C++" inline __device__ float __fdiv_rn(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x / y;
 }
 
 extern "C++" inline __device__ float __fdiv_ru(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x / y;
 }
 
 extern "C++" inline __device__ float __fdiv_rz(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x / y;
 }
 #endif
@@ -149,7 +166,7 @@ extern "C++" inline __device__ float __fdiv_rz(float x, float y) {
 extern "C++" __device__ float native_divide(float x, float y); // OpenCL
 extern "C++" __device__ float divide(float x, float y);        // OpenCL
 extern "C++" inline __device__ float __fdividef(float x, float y) {
-#ifdef CHIP_FAST_MATH
+#if defined(CHIP_FAST_MATH) || defined(CHIP_NATIVE_FAST_INTRINSICS)
   return native_divide(x, y);
 #else
   return x / y;
@@ -166,18 +183,22 @@ extern "C++" __device__ float __fmaf_ieee_ru(float x, float y, float z);
 extern "C++" __device__ float __fmaf_ieee_rz(float x, float y, float z);
 #else
 extern "C++" inline __device__ float __fmaf_ieee_rd(float x, float y, float z) {
+  CHIP_FP_AS_WRITTEN
   return fmaf(x, y, z);
 }
 
 extern "C++" inline __device__ float __fmaf_ieee_rn(float x, float y, float z) {
+  CHIP_FP_AS_WRITTEN
   return fmaf(x, y, z);
 }
 
 extern "C++" inline __device__ float __fmaf_ieee_ru(float x, float y, float z) {
+  CHIP_FP_AS_WRITTEN
   return fmaf(x, y, z);
 }
 
 extern "C++" inline __device__ float __fmaf_ieee_rz(float x, float y, float z) {
+  CHIP_FP_AS_WRITTEN
   return fmaf(x, y, z);
 }
 #endif
@@ -204,18 +225,22 @@ extern "C++" inline __device__ float __fmaf_rz(float x, float y, float z) {
 }
 #else
 extern "C++" inline __device__ float __fmaf_rd(float x, float y, float z) {
+  CHIP_FP_AS_WRITTEN
   return fmaf(x, y, z);
 }
 
 extern "C++" inline __device__ float __fmaf_rn(float x, float y, float z) {
+  CHIP_FP_AS_WRITTEN
   return fmaf(x, y, z);
 }
 
 extern "C++" inline __device__ float __fmaf_ru(float x, float y, float z) {
+  CHIP_FP_AS_WRITTEN
   return fmaf(x, y, z);
 }
 
 extern "C++" inline __device__ float __fmaf_rz(float x, float y, float z) {
+  CHIP_FP_AS_WRITTEN
   return fmaf(x, y, z);
 }
 #endif
@@ -242,18 +267,22 @@ extern "C++" inline __device__ float __fmul_rz(float x, float y) {
 }
 #else
 extern "C++" inline __device__ float __fmul_rd(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x * y;
 }
 
 extern "C++" inline __device__ float __fmul_rn(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x * y;
 }
 
 extern "C++" inline __device__ float __fmul_ru(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x * y;
 }
 
 extern "C++" inline __device__ float __fmul_rz(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x * y;
 }
 #endif
@@ -267,19 +296,39 @@ extern "C++" __device__ float __frcp_ru(float x);
 
 extern "C++" __device__ float __frcp_rz(float x);
 #else
-extern "C++" inline __device__ float __frcp_rd(float x) { return 1.0f / x; }
+extern "C++" inline __device__ float __frcp_rd(float x) {
+  CHIP_FP_AS_WRITTEN
+  return 1.0f / x;
+}
 
-extern "C++" inline __device__ float __frcp_rn(float x) { return 1.0f / x; }
+extern "C++" inline __device__ float __frcp_rn(float x) {
+  CHIP_FP_AS_WRITTEN
+  return 1.0f / x;
+}
 
-extern "C++" inline __device__ float __frcp_ru(float x) { return 1.0f / x; }
+extern "C++" inline __device__ float __frcp_ru(float x) {
+  CHIP_FP_AS_WRITTEN
+  return 1.0f / x;
+}
 
-extern "C++" inline __device__ float __frcp_rz(float x) { return 1.0f / x; }
+extern "C++" inline __device__ float __frcp_rz(float x) {
+  CHIP_FP_AS_WRITTEN
+  return 1.0f / x;
+}
 #endif
+
+// OpenCL's sqrt under a name of its own: fast math redirects sqrt.
+extern "C++" __device__ float __chip_sqrt_f32(float x) __asm__("_Z4sqrtf");
 
 #if defined(OCML_BASIC_ROUNDED_OPERATIONS)
 extern "C++" __device__ float __frsqrt_rn(float x);
 #else
-extern "C++" inline __device__ float __frsqrt_rn(float x) { return rsqrt(x); }
+// Not OpenCL's rsqrt, which may be off by 2 ULP. The square root and the
+// divide each round, so this is not always the correctly rounded 1/sqrt(x).
+extern "C++" inline __device__ float __frsqrt_rn(float x) {
+  CHIP_FP_AS_WRITTEN
+  return 1.0f / __chip_sqrt_f32(x);
+}
 #endif
 
 #if defined(OCML_BASIC_ROUNDED_OPERATIONS)
@@ -303,13 +352,21 @@ extern "C++" inline __device__ float __fsqrt_rz(float x) {
   return __ocml_sqrt_rtz_f32(x);
 }
 #else
-extern "C++" inline __device__ float __fsqrt_rd(float x) { return sqrt(x); }
+extern "C++" inline __device__ float __fsqrt_rd(float x) {
+  return __chip_sqrt_f32(x);
+}
 
-extern "C++" inline __device__ float __fsqrt_rn(float x) { return sqrt(x); }
+extern "C++" inline __device__ float __fsqrt_rn(float x) {
+  return __chip_sqrt_f32(x);
+}
 
-extern "C++" inline __device__ float __fsqrt_ru(float x) { return sqrt(x); }
+extern "C++" inline __device__ float __fsqrt_ru(float x) {
+  return __chip_sqrt_f32(x);
+}
 
-extern "C++" inline __device__ float __fsqrt_rz(float x) { return sqrt(x); }
+extern "C++" inline __device__ float __fsqrt_rz(float x) {
+  return __chip_sqrt_f32(x);
+}
 #endif
 
 #if defined(OCML_BASIC_ROUNDED_OPERATIONS)
@@ -334,62 +391,47 @@ extern "C++" inline __device__ float __fsub_rz(float x, float y) {
 }
 #else
 extern "C++" inline __device__ float __fsub_rd(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x - y;
 }
 
 extern "C++" inline __device__ float __fsub_rn(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x - y;
 }
 
 extern "C++" inline __device__ float __fsub_ru(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x - y;
 }
 
 extern "C++" inline __device__ float __fsub_rz(float x, float y) {
+  CHIP_FP_AS_WRITTEN
   return x - y;
 }
 #endif
 
 extern "C++" __device__ float native_log10(float x); // OpenCL
-extern "C++" __device__ float log10(float x);        // OpenCL
 extern "C++" inline __device__ float __log10f(float x) {
-#ifdef CHIP_FAST_MATH
-    return native_log10(x);
-#else
-   return log10(x); 
-#endif
+  return CHIP_FAST_INTRINSIC(log10)(x);
 }
 
 extern "C++" __device__ float native_log2(float x); // OpenCL
-extern "C++" __device__ float log2(float x);        // OpenCL
 extern "C++" inline __device__ float __log2f(float x) {
-#ifdef CHIP_FAST_MATH
-    return native_log2(x);
-#else
-    return log2(x);
-#endif
+  return CHIP_FAST_INTRINSIC(log2)(x);
 }
 
 extern "C++" __device__ float native_log(float x); // OpenCL
-extern "C++" __device__ float log(float x);        // OpenCL
 extern "C++" inline __device__ float __logf(float x) {
-#ifdef CHIP_FAST_MATH
-    return native_log(x);
-#else
-    return log(x);
-#endif
+  return CHIP_FAST_INTRINSIC(log)(x);
 }
 
 extern "C++" __device__ float native_exp2(float x); // OpenCL
-extern "C++" __device__ float exp2(float x);        // OpenCL
 // extern "C++" inline __device__ float native_log2 ( float  x, float  y ); //
 // OpenCL (already declared)
 extern "C++" inline __device__ float __powf(float x, float y) {
-#ifdef CHIP_FAST_MATH
-    return native_exp2(y * native_log2(x));
-#else
-    return pow(x, y);
-#endif
+  // CUDA's definition: NaN for x < 0, unlike powf.
+  return CHIP_FAST_INTRINSIC(exp2)(y * CHIP_FAST_INTRINSIC(log2)(x));
 }
 
 extern "C" __device__ float __chip_saturate_f32(float x); // custom
@@ -400,16 +442,15 @@ extern "C++" inline __device__ float __saturatef(float x) {
 // extern "C++" __device__ float native_cos(float x); // OpenCL (already
 // declared)
 extern "C++" __device__ float native_sin(float x); // OpenCL
-extern "C++" __device__ float sin(float x);        // OpenCL
 extern "C++" inline __device__ void __sincosf(float x, float *sptr,
                                               float *cptr) {
-#ifdef CHIP_FAST_MATH
+#if defined(CHIP_FAST_MATH) || defined(CHIP_NATIVE_FAST_INTRINSICS)
   *sptr = native_sin(x);
   *cptr = native_cos(x);
 #else
-    float tmp;
-    *sptr = ::sincos(x, &tmp);
-    *cptr = tmp;
+  float tmp;
+  *sptr = ::sincos(x, &tmp);
+  *cptr = tmp;
 #endif
 }
 
@@ -418,13 +459,10 @@ extern "C++" inline __device__ void __sincosf(float x, float *sptr,
 extern "C++" inline __device__ float __sinf(float x) { return native_sin(x); }
 
 extern "C++" __device__ float native_tan(float x); // OpenCL
-extern "C++" __device__ float tan(float x);        // OpenCL
 extern "C++" inline __device__ float __tanf(float x) {
-#ifdef CHIP_FAST_MATH
-    return native_tan(x);
-#else
-    return tan(x);
-#endif
+  return CHIP_FAST_INTRINSIC(tan)(x);
 }
+
+#undef CHIP_FAST_INTRINSIC
 
 #endif // include guard

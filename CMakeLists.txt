@@ -326,6 +326,11 @@ endif()
 
 option(OCML_BASIC_ROUNDED_OPERATIONS "Use OCML implementations for devicelib functions with explicit rounding mode such as __dadd_rd. Otherwise, rounding mode will be ignored" OFF)
 
+# native_* may run on a device's fast hardware, but OpenCL bounds its error on no
+# device. Under fast math the intrinsics use it whatever this option says.
+option(CHIP_NATIVE_FAST_INTRINSICS "Lower the fast intrinsics (__expf, __logf, \
+__cosf, __fdividef, ...) to OpenCL native_* functions without fast math too." OFF)
+
 # (old) ARM Mali GPU driver is known to fail to process valid SPIR-V
 # modules with NoRwrite and NoReadWrite parameter attributes. Enabling
 # this option will strip the such attributes.

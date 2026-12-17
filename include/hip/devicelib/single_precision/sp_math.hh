@@ -37,7 +37,39 @@
  * necesary but are included for completeness.
  * 2. If necessary, define the type specific function and bind it to the
  * function declared in 1. cosf(x) -> cos(x)
+ *
+ * CHIP_FAST_MATH is tested before __has_builtin: the clang builtins lower to
+ * the accurate OpenCL functions, because SPIR-V 1.1 drops fast-math flags on
+ * extended instructions. tanhf stays accurate under fast math, as OpenCL has no
+ * native_tanh.
  */
+
+#ifdef CHIP_FAST_MATH
+// The float overload of NAME on OpenCL's native_NAME, so that NAME(x), NAMEf(x)
+// and std::NAME(x) give the same result. It takes the place of the declaration
+// of OpenCL's accurate NAME(float). sqrt and pow have no float overload without
+// fast math, where they select the double functions.
+#define CHIP_NATIVE_OVERLOAD(NAME)                                             \
+  extern "C++" __device__ float native_##NAME(float x); /* OpenCL */           \
+  static inline __device__ float NAME(float x) { return ::native_##NAME(x); }
+CHIP_NATIVE_OVERLOAD(cos)
+CHIP_NATIVE_OVERLOAD(exp)
+CHIP_NATIVE_OVERLOAD(exp10)
+CHIP_NATIVE_OVERLOAD(exp2)
+CHIP_NATIVE_OVERLOAD(log)
+CHIP_NATIVE_OVERLOAD(log10)
+CHIP_NATIVE_OVERLOAD(log2)
+CHIP_NATIVE_OVERLOAD(rsqrt)
+CHIP_NATIVE_OVERLOAD(sin)
+CHIP_NATIVE_OVERLOAD(sqrt)
+CHIP_NATIVE_OVERLOAD(tan)
+#undef CHIP_NATIVE_OVERLOAD
+
+static inline __device__ float pow(float x, float y) {
+  return ::native_exp2(y * ::native_log2(x));
+}
+#endif // CHIP_FAST_MATH
+
 #if defined __has_builtin && __has_builtin(__builtin_acosf)
 static inline __device__ float acosf(float x) { return __builtin_acosf(x); }
 #else
@@ -92,13 +124,12 @@ extern "C++" inline __device__ float copysignf(float x, float y) {
   return ::copysign(x, y);
 }
 
-#if defined __has_builtin && __has_builtin(__builtin_cosf)
-static inline __device__ float cosf(float x) { return __builtin_cosf(x); }
-#elif defined CHIP_FAST_MATH
-extern "C++" __device__ float native_cos(float x); // OpenCL
+#if defined CHIP_FAST_MATH
 extern "C++" inline __device__ float cosf(float x) {
   return ::native_cos(x);
 }
+#elif defined __has_builtin && __has_builtin(__builtin_cosf)
+static inline __device__ float cosf(float x) { return __builtin_cosf(x); }
 #else
 extern "C++" __device__ float cos(float x); // OpenCL
 extern "C++" inline __device__ float cosf(float x) {
@@ -141,31 +172,28 @@ extern "C++" inline __device__ float erff(float x) { return ::erf(x); }
 extern "C" __device__  float __ocml_erfinv_f32(float x); // OCML
 extern "C++" inline __device__ float erfinvf(float x) { return ::__ocml_erfinv_f32(x); }
 
-extern "C++" __device__ float exp10(float x); // OpenCL
-extern "C++" __device__ float native_exp10(float x); // OpenCL
+#if defined CHIP_FAST_MATH
 extern "C++" inline __device__ float exp10f(float x) {
-#ifdef CHIP_FAST_MATH
   return ::native_exp10(x);
-#else
-  return ::exp10(x);
-#endif
 }
-
-#if defined __has_builtin && __has_builtin(__builtin_exp2f)
-static inline __device__ float exp2f(float x) { return __builtin_exp2f(x); }
-#elif defined CHIP_FAST_MATH
-extern "C++" __device__ float exp2(float x); // OpenCL
-extern "C++" inline __device__ float exp2f(float x) { return ::native_exp2(x); }
 #else
-extern "C++" __device__ float native_exp2(float x); // OpenCL
+extern "C++" __device__ float exp10(float x); // OpenCL
+extern "C++" inline __device__ float exp10f(float x) { return ::exp10(x); }
+#endif
+
+#if defined CHIP_FAST_MATH
+extern "C++" inline __device__ float exp2f(float x) { return ::native_exp2(x); }
+#elif defined __has_builtin && __has_builtin(__builtin_exp2f)
+static inline __device__ float exp2f(float x) { return __builtin_exp2f(x); }
+#else
+extern "C++" __device__ float exp2(float x); // OpenCL
 extern "C++" inline __device__ float exp2f(float x) { return ::exp2(x); }
 #endif
 
-#if defined __has_builtin && __has_builtin(__builtin_expf)
-static inline __device__ float expf(float x) { return __builtin_expf(x); }
-#elif defined CHIP_FAST_MATH
-extern "C++" __device__ float native_exp(float x); // OpenCL
+#if defined CHIP_FAST_MATH
 extern "C++" inline __device__ float expf(float x) { return ::native_exp(x); }
+#elif defined __has_builtin && __has_builtin(__builtin_expf)
+static inline __device__ float expf(float x) { return __builtin_expf(x); }
 #else
 extern "C++" __device__ float exp(float x); // OpenCL
 extern "C++" inline __device__ float expf(float x) { return ::exp(x); }
@@ -312,13 +340,12 @@ extern "C++" inline __device__ long long int llroundf(float x) {
   return __chip_llround_f32(x);
 }
 
-#if defined __has_builtin && __has_builtin(__builtin_log10f)
-static inline __device__ float log10f(float x) { return __builtin_log10f(x); }
-#elif defined CHIP_FAST_MATH
-extern "C++" __device__ float native_log10(float x); // OpenCL
+#if defined CHIP_FAST_MATH
 extern "C++" inline __device__ float log10f(float x) {
   return ::native_log10(x);
 }
+#elif defined __has_builtin && __has_builtin(__builtin_log10f)
+static inline __device__ float log10f(float x) { return __builtin_log10f(x); }
 #else
 extern "C++" __device__ float log10(float x); // OpenCL
 extern "C++" inline __device__ float log10f(float x) {
@@ -329,26 +356,22 @@ extern "C++" inline __device__ float log10f(float x) {
 extern "C++" __device__ float log1p(float x); // OpenCL
 extern "C++" inline __device__ float log1pf(float x) { return ::log1p(x); }
 
-extern "C++" __device__ float log2(float x); // OpenCL
-extern "C++" __device__ float native_log2(float x); // OpenCL
-extern "C++" inline __device__ float log2f(float x) {
-#ifdef CHIP_FAST_MATH
-  return ::native_log2(x);
+#if defined CHIP_FAST_MATH
+extern "C++" inline __device__ float log2f(float x) { return ::native_log2(x); }
 #else
-  return ::log2(x);
+extern "C++" __device__ float log2(float x); // OpenCL
+extern "C++" inline __device__ float log2f(float x) { return ::log2(x); }
 #endif
-}
 
 extern "C++" __device__ float logb(float x); // OpenCL
 extern "C++" inline __device__ float logbf(float x) { return ::logb(x); }
 
-#if defined __has_builtin && __has_builtin(__builtin_logf)
-static inline __device__ float logf(float x) { return __builtin_logf(x); }
-#elif defined CHIP_FAST_MATH
-extern "C++" __device__ float native_log(float x); // OpenCL
+#if defined CHIP_FAST_MATH
 extern "C++" inline __device__ float logf(float x) {
   return ::native_log(x);
 }
+#elif defined __has_builtin && __has_builtin(__builtin_logf)
+static inline __device__ float logf(float x) { return __builtin_logf(x); }
 #else
 extern "C++" __device__ float log(float x); // OpenCL
 extern "C++" inline __device__ float logf(float x) {
@@ -437,14 +460,18 @@ extern "C++" inline __device__ float norm(int dim, const float *p) {
   return ::__chip_norm_f32(dim, p);
 }
 
-#if defined __has_builtin && __has_builtin(__builtin_powf)
+#if defined CHIP_FAST_MATH
+extern "C++" inline __device__ float powf(float x, float y) {
+  // As __powf: NaN for x < 0.
+  return ::native_exp2(y * ::native_log2(x));
+}
+#elif defined __has_builtin && __has_builtin(__builtin_powf)
 static inline __device__ float powf(float x, float y) {
   return __builtin_powf(x, y);
 }
 #else
 extern "C++" __device__ float pow(float x, float y); // OpenCL
 extern "C++" inline __device__ float powf(float x, float y) {
-  // TODO This function is affected by the --use_fast_math compiler flag
   return ::pow(x, y);
 }
 #endif
@@ -506,15 +533,14 @@ extern "C++" inline __device__ float roundf(float x) {
 }
 #endif
 
-extern "C++" __device__ float rsqrt(float x);        // OpenCL
-extern "C++" __device__ float native_rsqrt(float x); // OpenCL
+#if defined CHIP_FAST_MATH
 extern "C++" inline __device__ float rsqrtf(float x) {
-#ifdef CHIP_FAST_MATH
   return ::native_rsqrt(x);
-#else
-  return ::rsqrt(x);
-#endif
 }
+#else
+extern "C++" __device__ float rsqrt(float x); // OpenCL
+extern "C++" inline __device__ float rsqrtf(float x) { return ::rsqrt(x); }
+#endif
 
 extern "C" __device__  float __ocml_scalbn_f32(float x, int n); // OCML
 extern "C++" inline __device__ float scalbnf(float x, int n) {
@@ -537,9 +563,14 @@ extern "C++" inline __device__ int signbitf(float a) {
 
 extern "C++" __device__ float sincos(float x, float *sptr); // OpenCL
 extern "C++" inline __device__ void sincosf(float x, float *sptr, float *cptr) {
+#ifdef CHIP_FAST_MATH
+  *sptr = ::native_sin(x);
+  *cptr = ::native_cos(x);
+#else
   float tmp;
   *sptr = ::sincos(x, &tmp);
   *cptr = tmp;
+#endif
 }
 
 extern "C" __device__ void __chip_sincospi_f32(float x, float *sptr, float *cptr); // Custom
@@ -548,11 +579,10 @@ extern "C++" inline __device__ void sincospif(float x, float *sptr,
   return __chip_sincospi_f32(x, sptr, cptr);
 }
 
-#if defined __has_builtin && __has_builtin(__builtin_sinf)
-static inline __device__ float sinf(float x) { return __builtin_sinf(x); }
-#elif defined CHIP_FAST_MATH
-extern "C++" __device__ float native_sin(float x); // OpenCL
+#if defined CHIP_FAST_MATH
 extern "C++" inline __device__ float sinf(float x) { return ::native_sin(x); }
+#elif defined __has_builtin && __has_builtin(__builtin_sinf)
+static inline __device__ float sinf(float x) { return __builtin_sinf(x); }
 #else
 extern "C++" __device__ float sin(float x); // OpenCL
 extern "C++" inline __device__ float sinf(float x) { return ::sin(x); }
@@ -568,13 +598,12 @@ extern "C++" inline __device__ float sinhf(float x) { return ::sinh(x); }
 extern "C++" __device__ float sinpi(float x); // OpenCL
 extern "C++" inline __device__ float sinpif(float x) { return ::sinpi(x); }
 
-#if defined __has_builtin && __has_builtin(__builtin_sqrtf)
-static inline __device__ float sqrtf(float x) { return __builtin_sqrtf(x); }
-#elif defined CHIP_FAST_MATH
-extern "C++" __device__ float native_sqrt(float x); // OpenCL
+#if defined CHIP_FAST_MATH
 extern "C++" inline __device__ float sqrtf(float x) {
   return ::native_sqrt(x);
 }
+#elif defined __has_builtin && __has_builtin(__builtin_sqrtf)
+static inline __device__ float sqrtf(float x) { return __builtin_sqrtf(x); }
 #else
 extern "C++" __device__ float sqrt(float x); // OpenCL
 extern "C++" inline __device__ float sqrtf(float x) {
@@ -582,11 +611,10 @@ extern "C++" inline __device__ float sqrtf(float x) {
 }
 #endif
 
-#if defined __has_builtin && __has_builtin(__builtin_tanf)
-static inline __device__ float tanf(float x) { return __builtin_tanf(x); }
-#elif defined CHIP_FAST_MATH
-extern "C++" __device__ float native_tan(float x); // OpenCL
+#if defined CHIP_FAST_MATH
 extern "C++" inline __device__ float tanf(float x) { return ::native_tan(x); }
+#elif defined __has_builtin && __has_builtin(__builtin_tanf)
+static inline __device__ float tanf(float x) { return __builtin_tanf(x); }
 #else
 extern "C++" __device__ float tan(float x); // OpenCL
 extern "C++" inline __device__ float tanf(float x) { return ::tan(x); }
@@ -685,6 +713,11 @@ using ::tanf;
 using ::tanh;
 using ::tanhf;
 using ::trunc;
+
+#ifdef CHIP_FAST_MATH
+using ::exp2;
+using ::pow;
+#endif
 } // namespace std
 
 #endif // include guard

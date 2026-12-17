@@ -57,6 +57,13 @@ typedef long clock_t;
 
 #define NOOPT __attribute__((optnone))
 
+// First statement of an intrinsic with a stated rounding (__fadd_rn, ...): its
+// operations stay as written under fast math, and are never fused with the
+// caller's. The FP assumptions (no NaN, no infinity) of -ffast-math remain, as
+// no pragma that SPIR-V targets support turns them off.
+#define CHIP_FP_AS_WRITTEN                                                     \
+  _Pragma("clang fp reassociate(off) reciprocal(off) contract(off)")
+
 #if defined(__HIP_DEVICE_COMPILE__)
 // #include <algorithm>
 // #include <limits>

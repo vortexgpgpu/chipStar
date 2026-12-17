@@ -61,15 +61,19 @@ extern "C++" inline __device__ double __dadd_rz(double x, double y) {
 }
 #else
 extern "C++" inline __device__ double __dadd_rd(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x + y;
 }
 extern "C++" inline __device__ double __dadd_rn(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x + y;
 }
 extern "C++" inline __device__ double __dadd_ru(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x + y;
 }
 extern "C++" inline __device__ double __dadd_rz(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x + y;
 }
 #endif
@@ -96,15 +100,19 @@ extern "C++" inline __device__ double __ddiv_rz(double x, double y) {
 }
 #else
 extern "C++" inline __device__ double __ddiv_rd(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x / y;
 }
 extern "C++" inline __device__ double __ddiv_rn(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x / y;
 }
 extern "C++" inline __device__ double __ddiv_ru(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x / y;
 }
 extern "C++" inline __device__ double __ddiv_rz(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x / y;
 }
 #endif
@@ -131,15 +139,19 @@ extern "C++" inline __device__ double __dmul_rz(double x, double y) {
 }
 #else
 extern "C++" inline __device__ double __dmul_rd(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x * y;
 }
 extern "C++" inline __device__ double __dmul_rn(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x * y;
 }
 extern "C++" inline __device__ double __dmul_ru(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x * y;
 }
 extern "C++" inline __device__ double __dmul_rz(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x * y;
 }
 #endif
@@ -150,10 +162,22 @@ extern "C++"  __device__ double __drcp_rn(double x);
 extern "C++"  __device__ double __drcp_ru(double x);
 extern "C++"  __device__ double __drcp_rz(double x);
 #else
-extern "C++" inline __device__ double __drcp_rd(double x) { return 1.0f / x; }
-extern "C++" inline __device__ double __drcp_rn(double x) { return 1.0f / x; }
-extern "C++" inline __device__ double __drcp_ru(double x) { return 1.0f / x; }
-extern "C++" inline __device__ double __drcp_rz(double x) { return 1.0f / x; }
+extern "C++" inline __device__ double __drcp_rd(double x) {
+  CHIP_FP_AS_WRITTEN
+  return 1.0f / x;
+}
+extern "C++" inline __device__ double __drcp_rn(double x) {
+  CHIP_FP_AS_WRITTEN
+  return 1.0f / x;
+}
+extern "C++" inline __device__ double __drcp_ru(double x) {
+  CHIP_FP_AS_WRITTEN
+  return 1.0f / x;
+}
+extern "C++" inline __device__ double __drcp_rz(double x) {
+  CHIP_FP_AS_WRITTEN
+  return 1.0f / x;
+}
 #endif
 
 #if defined(OCML_BASIC_ROUNDED_OPERATIONS)
@@ -177,10 +201,20 @@ extern "C++" inline __device__ double __dsqrt_rz(double x) {
   return __ocml_sqrt_rtz_f64(x);
 }
 #else
-extern "C++" inline __device__ double __dsqrt_rd(double x) { return sqrt(x); }
-extern "C++" inline __device__ double __dsqrt_rn(double x) { return sqrt(x); }
-extern "C++" inline __device__ double __dsqrt_ru(double x) { return sqrt(x); }
-extern "C++" inline __device__ double __dsqrt_rz(double x) { return sqrt(x); }
+// OpenCL's sqrt under a name of its own: fast math redirects sqrt.
+extern "C++" __device__ double __chip_sqrt_f64(double x) __asm__("_Z4sqrtd");
+extern "C++" inline __device__ double __dsqrt_rd(double x) {
+  return __chip_sqrt_f64(x);
+}
+extern "C++" inline __device__ double __dsqrt_rn(double x) {
+  return __chip_sqrt_f64(x);
+}
+extern "C++" inline __device__ double __dsqrt_ru(double x) {
+  return __chip_sqrt_f64(x);
+}
+extern "C++" inline __device__ double __dsqrt_rz(double x) {
+  return __chip_sqrt_f64(x);
+}
 #endif
 
 #if defined(OCML_BASIC_ROUNDED_OPERATIONS)
@@ -205,15 +239,19 @@ extern "C++" inline __device__ double __dsub_rz(double x, double y) {
 }
 #else
 extern "C++" inline __device__ double __dsub_rd(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x - y;
 }
 extern "C++" inline __device__ double __dsub_rn(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x - y;
 }
 extern "C++" inline __device__ double __dsub_ru(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x - y;
 }
 extern "C++" inline __device__ double __dsub_rz(double x, double y) {
+  CHIP_FP_AS_WRITTEN
   return x - y;
 }
 #endif
@@ -245,15 +283,19 @@ extern "C++" inline __device__ double __fma_rz(double x, double y, double z) {
 #else
 extern "C++" __device__ double fma(double x, double y, double z);
 extern "C++" inline __device__ double __fma_rd(double x, double y, double z) {
+  CHIP_FP_AS_WRITTEN
   return fma(x, y, z);
 }
 extern "C++" inline __device__ double __fma_rn(double x, double y, double z) {
+  CHIP_FP_AS_WRITTEN
   return fma(x, y, z);
 }
 extern "C++" inline __device__ double __fma_ru(double x, double y, double z) {
+  CHIP_FP_AS_WRITTEN
   return fma(x, y, z);
 }
 extern "C++" inline __device__ double __fma_rz(double x, double y, double z) {
+  CHIP_FP_AS_WRITTEN
   return fma(x, y, z);
 }
 #endif
